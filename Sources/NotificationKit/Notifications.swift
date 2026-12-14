@@ -39,6 +39,9 @@ public final class Notifications {
     public private(set) var authorizationStatus: UNAuthorizationStatus?
 
     /// The device token from Apple Push Notification service, once the app has it.
+    ///
+    /// The app registers for it only after the person allows notifications, so your server
+    /// never stores devices that can't show them.
     public private(set) var deviceToken: Data?
 
     /// Why the app couldn't get a device token, for example a missing Push Notifications capability.
@@ -94,6 +97,16 @@ public final class Notifications {
         [.banner, .list, .sound]
     }
 
+    @ObservationIgnored var registerForRemoteNotifications: @MainActor () -> Void = {
+        #if canImport(UIKit)
+        UIApplication.shared.registerForRemoteNotifications()
+        #else
+        NSApplication.shared.registerForRemoteNotifications()
+        #endif
+    }
+
+    @ObservationIgnored private var didRequestRegistration = false
+
     init() {}
 
     /// The device token as a hexadecimal string, the form most servers expect.
@@ -116,7 +129,7 @@ public final class Notifications {
 
     /// Reads ``authorizationStatus`` again from the system.
     public func refreshAuthorizationStatus() async {
-        authorizationStatus = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
+        update(await UNUserNotificationCenter.current().notificationSettings().authorizationStatus)
     }
 
     // MARK: Events
@@ -139,6 +152,13 @@ public final class Notifications {
 
     func didLeaveApp() {
         pendingTap = nil
+    }
+
+    func update(_ status: UNAuthorizationStatus) {
+        authorizationStatus = status
+        guard !didRequestRegistration, status != .notDetermined, status != .denied else { return }
+        didRequestRegistration = true
+        registerForRemoteNotifications()
     }
 
     func didRegister(deviceToken: Data) {

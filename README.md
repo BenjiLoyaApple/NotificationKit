@@ -29,7 +29,7 @@ SwiftUI has no API for push notifications. Every app ends up writing the same co
 
 | Problem | What NotificationKit does |
 | --- | --- |
-| No device token in SwiftUI | `NotificationsAppDelegate` registers at launch and hands you the token |
+| No device token in SwiftUI | `NotificationsAppDelegate` registers once notifications are allowed, and hands you the token |
 | Delegate boilerplate | the delegate is written once, in the package |
 | Untyped payloads | `decode(_:)` turns a payload into your `Decodable` type |
 | Taps far from the UI | `.onNotificationTap` runs on the screen that handles it, after a cold launch too |
@@ -97,7 +97,7 @@ Button("Turn On Notifications") {
 
 ## 3. Send the device token
 
-The app registers for remote notifications at every launch, as Apple recommends. Give the token to your server or provider:
+The app registers for remote notifications as soon as the person allows notifications — right after they tap Allow, at every launch after that, and when they turn notifications on in Settings. Until then there is no token, so your server never stores devices that can't show a notification. Give the token to your server or provider:
 
 ```swift
 Notifications.shared.onDeviceToken = { token in
@@ -259,6 +259,8 @@ The delegate turns the system's callbacks into a `PushNotification` and hands it
 **Why an app delegate, and not swizzling?** SwiftUI has no API for the device token: it comes only to the app delegate. Swizzling it, as some SDKs do, is hidden and breaks when two libraries do it. A delegate you add yourself is visible, and you can subclass it.
 
 **Why a shared instance?** The system has one notification center and one app delegate per app. `Notifications.shared` mirrors that, the way `UNUserNotificationCenter.current()` does.
+
+**My app sends only silent pushes, without asking for permission.** Silent pushes need a token but no permission. Call `UIApplication.shared.registerForRemoteNotifications()` at launch yourself; the token still arrives in `onDeviceToken`.
 
 **Does it schedule local notifications or subscribe to topics?** No. Scheduling stays with `UNUserNotificationCenter`, and topics or subscriptions with your provider. Local notifications you schedule do show and open screens through NotificationKit.
 

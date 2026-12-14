@@ -204,4 +204,35 @@ struct NotificationsTests {
         // Then
         #expect(notifications.pendingTap == nil)
     }
+
+    @Test(arguments: [UNAuthorizationStatus.notDetermined, .denied])
+    func withoutPermissionTheDeviceIsNotRegistered(status: UNAuthorizationStatus) {
+        // Given
+        let notifications = Notifications()
+        var registrations = 0
+        notifications.registerForRemoteNotifications = { registrations += 1 }
+
+        // When
+        notifications.update(status)
+
+        // Then
+        #expect(registrations == 0)
+        #expect(notifications.authorizationStatus == status)
+    }
+
+    @Test
+    func allowedNotificationsRegisterTheDeviceOnce() {
+        // Given
+        let notifications = Notifications()
+        var registrations = 0
+        notifications.registerForRemoteNotifications = { registrations += 1 }
+
+        // When
+        notifications.update(.notDetermined)
+        notifications.update(.authorized)
+        notifications.update(.authorized)
+
+        // Then
+        #expect(registrations == 1)
+    }
 }

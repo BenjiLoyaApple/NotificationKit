@@ -17,7 +17,7 @@ import AppKit
 /// On macOS, use `@NSApplicationDelegateAdaptor`. If your app already has an app delegate,
 /// make it a subclass, and call `super` in the methods you override.
 ///
-/// At launch it registers for remote notifications, as Apple recommends doing on every launch.
+/// It registers for remote notifications once the person allows notifications, and at every launch after that.
 /// You don't need to override its notification methods: ``Notifications`` has a handler for each event.
 @MainActor
 open class NotificationsAppDelegate: NSObject, UNUserNotificationCenterDelegate {
@@ -28,7 +28,6 @@ open class NotificationsAppDelegate: NSObject, UNUserNotificationCenterDelegate 
     ) -> Bool {
         UNUserNotificationCenter.current().delegate = self
         Notifications.shared.start()
-        application.registerForRemoteNotifications()
         return true
     }
 
@@ -55,7 +54,6 @@ open class NotificationsAppDelegate: NSObject, UNUserNotificationCenterDelegate 
     open func applicationWillFinishLaunching(_ notification: Notification) {
         UNUserNotificationCenter.current().delegate = self
         Notifications.shared.start()
-        NSApplication.shared.registerForRemoteNotifications()
     }
 
     open func application(_ application: NSApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
