@@ -44,7 +44,7 @@ struct PushNotificationTests {
         // Then
         #expect(notification.title == "Order")
         #expect(notification.body == "Shipped")
-        #expect(notification.hasAlert)
+        #expect(notification.isVisible)
     }
 
     @Test
@@ -60,16 +60,17 @@ struct PushNotificationTests {
         #expect(notification.body == "Shipped")
     }
 
-    @Test
-    func silentPushHasNoAlert() {
+    @Test(arguments: [(nil, false), ("sound", true), ("badge", true), ("alert", true)] as [(String?, Bool)])
+    func onlyAPushWithoutAlertSoundOrBadgeIsSilent(key: String?, isVisible: Bool) {
         // Given
-        let userInfo: [AnyHashable: Any] = ["aps": ["content-available": 1]]
+        var aps: [String: Any] = ["content-available": 1]
+        if let key { aps[key] = "default" }
 
         // When
-        let notification = PushNotification(userInfo: userInfo)
+        let notification = PushNotification(userInfo: ["aps": aps])
 
         // Then
-        #expect(!notification.hasAlert)
+        #expect(notification.isVisible == isVisible)
     }
 
     private struct ChatPush: Decodable {

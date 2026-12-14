@@ -1,6 +1,10 @@
 import SwiftUI
 
 // MARK: - onNotificationTap
+@available(iOSApplicationExtension, unavailable)
+@available(macCatalystApplicationExtension, unavailable)
+@available(macOSApplicationExtension, unavailable)
+@available(visionOSApplicationExtension, unavailable)
 extension View {
     /// Runs the action when the person taps a notification.
     ///
@@ -52,6 +56,10 @@ extension View {
     }
 }
 
+@available(iOSApplicationExtension, unavailable)
+@available(macCatalystApplicationExtension, unavailable)
+@available(macOSApplicationExtension, unavailable)
+@available(visionOSApplicationExtension, unavailable)
 private struct NotificationTapModifier: ViewModifier {
     let handle: (PushNotification) -> Bool
 

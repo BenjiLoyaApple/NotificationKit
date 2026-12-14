@@ -4,6 +4,8 @@ import UserNotifications
 // MARK: - PushNotification
 /// A notification the app received or the person tapped.
 ///
+/// It also works in app extensions, such as a Notification Service Extension that decodes the payload.
+///
 /// Read your own fields with ``decode(_:decoder:)``:
 ///
 /// ```swift
@@ -63,7 +65,8 @@ public struct PushNotification: Identifiable, @unchecked Sendable {
         return try decoder.decode(type, from: JSONSerialization.data(withJSONObject: object))
     }
 
-    var hasAlert: Bool {
-        (userInfo["aps"] as? [String: Any])?["alert"] != nil
+    var isVisible: Bool {
+        guard let aps = userInfo["aps"] as? [String: Any] else { return false }
+        return aps["alert"] != nil || aps["sound"] != nil || aps["badge"] != nil
     }
 }

@@ -26,6 +26,10 @@ import AppKit
 /// ```
 ///
 /// Its properties are observable, so views update when the permission or the token changes.
+@available(iOSApplicationExtension, unavailable)
+@available(macCatalystApplicationExtension, unavailable)
+@available(macOSApplicationExtension, unavailable)
+@available(visionOSApplicationExtension, unavailable)
 @MainActor
 @Observable
 public final class Notifications {
@@ -70,12 +74,12 @@ public final class Notifications {
     /// for pushes with `content-available`.
     ///
     /// Use it to refresh data. In the background, the app tells the system it got new data
-    /// when the closure returns, and that it failed when the closure throws.
+    /// when the closure returns, and that it failed when the closure throws. In the open app, an error is ignored.
     @ObservationIgnored public var onReceive: (@MainActor (PushNotification) async throws -> Void)?
 
-    /// Called when the person taps a notification, before a view opens its screen.
+    /// Called when the person taps a notification, while a view opens its screen.
     ///
-    /// Use it for work that doesn't belong to a view, such as refreshing the data the screen will show.
+    /// Use it for work that doesn't belong to a view, such as refreshing the data the screen shows.
     /// To open the screen, use ``SwiftUICore/View/onNotificationTap(_:perform:)`` in your views.
     @ObservationIgnored public var onTap: (@MainActor (PushNotification) async -> Void)?
 
@@ -179,7 +183,7 @@ public final class Notifications {
     }
 
     func didReceiveRemote(_ notification: PushNotification, isInForeground: Bool) async -> ReceiveResult {
-        guard !(isInForeground && notification.hasAlert), let onReceive else { return .noData }
+        guard !(isInForeground && notification.isVisible), let onReceive else { return .noData }
         do {
             try await onReceive(notification)
             return .newData

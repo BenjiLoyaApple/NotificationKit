@@ -184,6 +184,14 @@ Notifications.shared.onDeviceToken = { token in
 }
 ```
 
+For FCM's delivery reports, also pass each push to Firebase:
+
+```swift
+Notifications.shared.onReceive = { notification in
+    Messaging.messaging().appDidReceiveMessage(notification.userInfo)
+}
+```
+
 Topics, FCM tokens and everything else stay as in the Firebase documentation.
 
 ## CloudKit subscriptions
@@ -220,7 +228,7 @@ The notification shows while the app is open, and a tap opens the screen that ha
 
 ## Work on tap, and buttons
 
-To do something when a notification is tapped that isn't about a screen — refresh data, log an event — use `onTap`. It runs before the view opens the screen:
+To do something when a notification is tapped that isn't about a screen — refresh data, log an event — use `onTap`. It runs while the view opens the screen:
 
 ```swift
 Notifications.shared.onTap = { notification in
@@ -261,6 +269,8 @@ The delegate turns the system's callbacks into a `PushNotification` and hands it
 **Why a shared instance?** The system has one notification center and one app delegate per app. `Notifications.shared` mirrors that, the way `UNUserNotificationCenter.current()` does.
 
 **My app sends only silent pushes, without asking for permission.** Silent pushes need a token but no permission. Call `UIApplication.shared.registerForRemoteNotifications()` at launch yourself; the token still arrives in `onDeviceToken`.
+
+**Can I use it in a Notification Service Extension?** Yes: `PushNotification` and `decode(_:)` work in app extensions. The rest of the package is for the app itself, and isn't available there.
 
 **Does it schedule local notifications or subscribe to topics?** No. Scheduling stays with `UNUserNotificationCenter`, and topics or subscriptions with your provider. Local notifications you schedule do show and open screens through NotificationKit.
 

@@ -19,6 +19,10 @@ import AppKit
 ///
 /// It registers for remote notifications once the person allows notifications, and at every launch after that.
 /// You don't need to override its notification methods: ``Notifications`` has a handler for each event.
+@available(iOSApplicationExtension, unavailable)
+@available(macCatalystApplicationExtension, unavailable)
+@available(macOSApplicationExtension, unavailable)
+@available(visionOSApplicationExtension, unavailable)
 @MainActor
 open class NotificationsAppDelegate: NSObject, UNUserNotificationCenterDelegate {
     #if canImport(UIKit)
@@ -86,7 +90,15 @@ open class NotificationsAppDelegate: NSObject, UNUserNotificationCenterDelegate 
 }
 
 #if canImport(UIKit)
+@available(iOSApplicationExtension, unavailable)
+@available(macCatalystApplicationExtension, unavailable)
+@available(macOSApplicationExtension, unavailable)
+@available(visionOSApplicationExtension, unavailable)
 extension NotificationsAppDelegate: UIApplicationDelegate {}
 #else
+@available(iOSApplicationExtension, unavailable)
+@available(macCatalystApplicationExtension, unavailable)
+@available(macOSApplicationExtension, unavailable)
+@available(visionOSApplicationExtension, unavailable)
 extension NotificationsAppDelegate: NSApplicationDelegate {}
 #endif
