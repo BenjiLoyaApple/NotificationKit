@@ -1,3 +1,4 @@
+import CloudKit
 import UserNotifications
 #if canImport(UIKit)
 import UIKit
