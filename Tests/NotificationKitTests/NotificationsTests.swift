@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import UserNotifications
 @testable import NotificationKit
 
 @MainActor
@@ -44,7 +45,7 @@ struct NotificationsTests {
     func tapWaitsForAViewThatHandlesIt() {
         // Given
         let notifications = Notifications()
-        notifications.didTap(PushNotification(userInfo: ["orderID": "A1"]))
+        notifications.didReceive(PushNotification(userInfo: ["orderID": "A1"]), actionIdentifier: UNNotificationDefaultActionIdentifier)
         var orders: [String] = []
 
         // When
@@ -70,7 +71,7 @@ struct NotificationsTests {
         notifications.onReceive = { received.append($0.body) }
 
         // When
-        let result = await notifications.didReceiveRemote(PushNotification(body: "Sync"), isActive: false)
+        let result = await notifications.didReceiveRemote(PushNotification(body: "Sync"), isInForeground: false)
 
         // Then
         #expect(result == .newData)
@@ -84,7 +85,7 @@ struct NotificationsTests {
         notifications.onReceive = { _ in throw Failure() }
 
         // When
-        let result = await notifications.didReceiveRemote(PushNotification(), isActive: false)
+        let result = await notifications.didReceiveRemote(PushNotification(), isInForeground: false)
 
         // Then
         #expect(result == .failed)
@@ -96,7 +97,7 @@ struct NotificationsTests {
         let notifications = Notifications()
 
         // When
-        let result = await notifications.didReceiveRemote(PushNotification(), isActive: false)
+        let result = await notifications.didReceiveRemote(PushNotification(), isInForeground: false)
 
         // Then
         #expect(result == .noData)
@@ -111,7 +112,7 @@ struct NotificationsTests {
         let push = PushNotification(userInfo: ["aps": ["alert": "Hi", "content-available": 1]])
 
         // When
-        let result = await notifications.didReceiveRemote(push, isActive: true)
+        let result = await notifications.didReceiveRemote(push, isInForeground: true)
 
         // Then
         #expect(result == .noData)
@@ -131,5 +132,30 @@ struct NotificationsTests {
         // Then
         #expect(muted == [])
         #expect(shown == [.banner])
+    }
+
+    @Test
+    func dismissingANotificationOpensNothing() {
+        // Given
+        let notifications = Notifications()
+
+        // When
+        notifications.didReceive(PushNotification(userInfo: ["orderID": "A1"]), actionIdentifier: UNNotificationDismissActionIdentifier)
+        notifications.didReceive(PushNotification(userInfo: ["orderID": "A2"]), actionIdentifier: "archive")
+
+        // Then
+        #expect(notifications.pendingTap == nil)
+    }
+
+    @Test
+    func permissionIsUnknownUntilRead() {
+        // Given
+        let notifications = Notifications()
+
+        // When
+        let status = notifications.authorizationStatus
+
+        // Then
+        #expect(status == nil)
     }
 }

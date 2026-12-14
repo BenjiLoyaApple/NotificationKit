@@ -18,6 +18,9 @@ import AppKit
 /// make it a subclass, and call `super` in the methods you override.
 ///
 /// At launch it registers for remote notifications, as Apple recommends doing on every launch.
+///
+/// Only a tap on the notification itself opens a screen. To handle buttons you add with a category,
+/// override ``userNotificationCenter(_:didReceive:)`` in your subclass, mark it `nonisolated`, and call `super`.
 @MainActor
 open class NotificationsAppDelegate: NSObject, UNUserNotificationCenterDelegate {
     #if canImport(UIKit)
@@ -43,15 +46,15 @@ open class NotificationsAppDelegate: NSObject, UNUserNotificationCenterDelegate 
         _ application: UIApplication,
         didReceiveRemoteNotification userInfo: [AnyHashable: Any]
     ) async -> UIBackgroundFetchResult {
-        let isActive = application.applicationState == .active
-        switch await Notifications.shared.didReceiveRemote(PushNotification(userInfo: userInfo), isActive: isActive) {
+        let isInForeground = application.applicationState != .background
+        switch await Notifications.shared.didReceiveRemote(PushNotification(userInfo: userInfo), isInForeground: isInForeground) {
         case .newData: return .newData
         case .noData: return .noData
         case .failed: return .failed
         }
     }
     #else
-    open func applicationDidFinishLaunching(_ notification: Notification) {
+    open func applicationWillFinishLaunching(_ notification: Notification) {
         UNUserNotificationCenter.current().delegate = self
         Notifications.shared.start()
         NSApplication.shared.registerForRemoteNotifications()
@@ -67,8 +70,8 @@ open class NotificationsAppDelegate: NSObject, UNUserNotificationCenterDelegate 
 
     open func application(_ application: NSApplication, didReceiveRemoteNotification userInfo: [String: Any]) {
         let notification = PushNotification(userInfo: userInfo)
-        let isActive = application.isActive
-        Task { _ = await Notifications.shared.didReceiveRemote(notification, isActive: isActive) }
+        let isInForeground = application.isActive
+        Task { _ = await Notifications.shared.didReceiveRemote(notification, isInForeground: isInForeground) }
     }
     #endif
 
@@ -81,8 +84,8 @@ open class NotificationsAppDelegate: NSObject, UNUserNotificationCenterDelegate 
     }
 
     nonisolated open func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
-        let push = PushNotification(content: response.notification.request.content, actionIdentifier: response.actionIdentifier)
-        await Notifications.shared.didTap(push)
+        let push = PushNotification(content: response.notification.request.content)
+        await Notifications.shared.didReceive(push, actionIdentifier: response.actionIdentifier)
     }
 }
 

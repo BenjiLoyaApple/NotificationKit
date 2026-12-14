@@ -23,22 +23,16 @@ public struct PushNotification: Identifiable, @unchecked Sendable {
     /// The whole payload, including the `aps` dictionary.
     // Payloads hold only immutable property-list values, so they're safe to share.
     public let userInfo: [AnyHashable: Any]
-    /// The action the person chose, such as a button you added with a category.
-    ///
-    /// `UNNotificationDefaultActionIdentifier` when they tapped the notification itself;
-    /// `nil` when the notification arrived without a tap.
-    public let actionIdentifier: String?
 
     /// Creates a notification, for example to test your handlers or to build a preview.
-    public init(title: String = "", body: String = "", userInfo: [AnyHashable: Any] = [:], actionIdentifier: String? = nil) {
+    public init(title: String = "", body: String = "", userInfo: [AnyHashable: Any] = [:]) {
         self.title = title
         self.body = body
         self.userInfo = userInfo
-        self.actionIdentifier = actionIdentifier
     }
 
-    nonisolated init(content: UNNotificationContent, actionIdentifier: String? = nil) {
-        self.init(title: content.title, body: content.body, userInfo: content.userInfo, actionIdentifier: actionIdentifier)
+    nonisolated init(content: UNNotificationContent) {
+        self.init(title: content.title, body: content.body, userInfo: content.userInfo)
     }
 
     init(userInfo: [AnyHashable: Any]) {
@@ -54,6 +48,8 @@ public struct PushNotification: Identifiable, @unchecked Sendable {
     /// Decodes your fields from the payload.
     ///
     /// The payload is read as JSON, so your type gets every top-level key you send, and ignores the rest.
+    /// Give the type at least one required property: a type whose properties are all optional
+    /// decodes from any payload.
     ///
     /// - Parameters:
     ///   - type: The type to decode.

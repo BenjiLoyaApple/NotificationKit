@@ -32,11 +32,11 @@ public final class Notifications {
     /// The app's notifications.
     public static let shared = Notifications()
 
-    /// Whether the app may show notifications.
+    /// Whether the app may show notifications, or `nil` until the app has read it from the system.
     ///
     /// Updated at launch, after ``requestAuthorization(options:)``, and when the app becomes active,
     /// so a change in Settings shows up when the person comes back.
-    public private(set) var authorizationStatus: UNAuthorizationStatus = .notDetermined
+    public private(set) var authorizationStatus: UNAuthorizationStatus?
 
     /// The device token from Apple Push Notification service, once the app has it.
     public private(set) var deviceToken: Data?
@@ -131,8 +131,8 @@ public final class Notifications {
         return presentationOptions(notification)
     }
 
-    func didReceiveRemote(_ notification: PushNotification, isActive: Bool) async -> ReceiveResult {
-        guard !(isActive && notification.hasAlert), let onReceive else { return .noData }
+    func didReceiveRemote(_ notification: PushNotification, isInForeground: Bool) async -> ReceiveResult {
+        guard !(isInForeground && notification.hasAlert), let onReceive else { return .noData }
         do {
             try await onReceive(notification)
             return .newData
@@ -141,7 +141,8 @@ public final class Notifications {
         }
     }
 
-    func didTap(_ notification: PushNotification) {
+    func didReceive(_ notification: PushNotification, actionIdentifier: String) {
+        guard actionIdentifier == UNNotificationDefaultActionIdentifier else { return }
         pendingTap = notification
     }
 

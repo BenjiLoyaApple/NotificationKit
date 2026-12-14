@@ -82,12 +82,12 @@ final class AppDelegate: NotificationsAppDelegate {
 
 ```swift
 Button("Turn On Notifications") {
-    Task { try await Notifications.shared.requestAuthorization() }
+    Task { try? await Notifications.shared.requestAuthorization() }
 }
 .disabled(Notifications.shared.authorizationStatus != .notDetermined)
 ```
 
-`authorizationStatus` is observable: views update when the person answers, and when they come back from Settings.
+`authorizationStatus` is observable: views update when the person answers, and when they come back from Settings. It's `nil` for a moment at launch, until the app has read it, so a prompt never flashes for someone who already answered.
 
 ## 3. Send the device token
 
@@ -95,7 +95,7 @@ The app registers for remote notifications at every launch, as Apple recommends.
 
 ```swift
 Notifications.shared.onDeviceToken = { token in
-    Task { try await api.saveDeviceToken(token) }
+    Task { try? await api.saveDeviceToken(token) }
 }
 ```
 
@@ -123,6 +123,20 @@ NavigationStack(path: $path) {
 ```
 
 A tap whose payload doesn't decode as `OrderPush` is left for another screen, so each screen handles only its own pushes. A tap that launched the app waits until a view that handles it appears.
+
+Give each payload type at least one required property. A type whose properties are all optional decodes from any payload, and would take every tap. When several kinds of push share fields, add a `type` field and check it:
+
+```swift
+struct OrderPush: Decodable {
+    let type: String
+    let orderID: String
+}
+
+.onNotificationTap(OrderPush.self) { push in
+    guard push.type == "order" else { return }
+    path.append(push.orderID)
+}
+```
 
 To handle every tap in one place, leave out the type:
 
@@ -172,8 +186,26 @@ Topics, FCM tokens and everything else stay as in the Firebase documentation.
 | --- | --- |
 | `NotificationsAppDelegate` | connect the system's callbacks; use it as is, or subclass it |
 | `Notifications` | permission, device token, received pushes, foreground presentation |
-| `PushNotification` | read the title, body, payload, and the action the person chose |
+| `PushNotification` | read the title, body and payload, or decode the payload into your type |
 | `.onNotificationTap` | open the right screen when a notification is tapped |
+
+## Buttons on notifications
+
+`.onNotificationTap` runs only when the person taps the notification itself; dismissing it opens nothing. To handle buttons you add with `UNNotificationCategory`, override the delegate method in your subclass and call `super`:
+
+```swift
+final class AppDelegate: NotificationsAppDelegate {
+    nonisolated override func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        didReceive response: UNNotificationResponse
+    ) async {
+        if response.actionIdentifier == "archive" {
+            // handle the button
+        }
+        await super.userNotificationCenter(center, didReceive: response)
+    }
+}
+```
 
 ## Testing your handlers
 
