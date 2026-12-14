@@ -52,7 +52,8 @@ public final class Notifications {
     public private(set) var registrationError: (any Error)?
 
     /// The tap waiting for a view to handle it, such as the one that launched the app.
-    /// Dropped when the person leaves the app, so an old tap never opens a screen later.
+    /// Dropped when the views on screen don't take it, or when the person leaves the app,
+    /// so an old tap never opens a screen later.
     private(set) var pendingTap: PushNotification?
 
     /// Called with the device token when the app gets it, and at once if it already has one.
@@ -205,8 +206,18 @@ public final class Notifications {
     }
 
     func handlePendingTap(_ handle: (PushNotification) -> Bool) {
-        guard let pendingTap, handle(pendingTap) else { return }
-        self.pendingTap = nil
+        guard let pendingTap else { return }
+        if handle(pendingTap) {
+            self.pendingTap = nil
+        } else {
+            Task { dropUnclaimedTap(pendingTap.id) }
+        }
+    }
+
+    /// Runs after every view on screen has seen the tap, so a tap none of them took
+    /// never opens a screen that appears later.
+    private func dropUnclaimedTap(_ id: UUID) {
+        if pendingTap?.id == id { pendingTap = nil }
     }
 
     enum ReceiveResult {

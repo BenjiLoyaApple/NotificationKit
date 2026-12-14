@@ -64,6 +64,41 @@ struct NotificationsTests {
     }
 
     @Test
+    func tapNoViewOnScreenTakesIsDropped() async {
+        // Given
+        let notifications = Notifications()
+        await notifications.didReceive(PushNotification(userInfo: ["chatID": "C7"]), actionIdentifier: UNNotificationDefaultActionIdentifier)
+        var orders: [String] = []
+
+        // When
+        notifications.handlePendingTap { notification in
+            guard let order = try? notification.decode(OrderPush.self) else { return false }
+            orders.append(order.orderID)
+            return true
+        }
+        await Task.yield()
+
+        // Then
+        #expect(orders.isEmpty)
+        #expect(notifications.pendingTap == nil)
+    }
+
+    @Test
+    func newTapIsNotDroppedForAnEarlierOne() async {
+        // Given
+        let notifications = Notifications()
+        await notifications.didReceive(PushNotification(userInfo: ["chatID": "C7"]), actionIdentifier: UNNotificationDefaultActionIdentifier)
+        notifications.handlePendingTap { _ in false }
+
+        // When
+        await notifications.didReceive(PushNotification(userInfo: ["orderID": "A1"]), actionIdentifier: UNNotificationDefaultActionIdentifier)
+        await Task.yield()
+
+        // Then
+        #expect(notifications.pendingTap?.userInfo["orderID"] as? String == "A1")
+    }
+
+    @Test
     func backgroundPushReportsNewData() async {
         // Given
         let notifications = Notifications()

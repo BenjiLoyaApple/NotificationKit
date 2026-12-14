@@ -9,6 +9,7 @@ extension View {
     /// Runs the action when the person taps a notification.
     ///
     /// A tap that launched the app waits until a view with this modifier appears, so cold launches work too.
+    /// Once views with this modifier are on screen, a tap none of them takes is dropped.
     ///
     /// This form takes every tap. Use it once, near the root, or use the typed form on each screen — not both,
     /// or the typed handlers may miss their taps.
@@ -28,7 +29,8 @@ extension View {
 
     /// Runs the action when the person taps a notification whose payload decodes as the type.
     ///
-    /// Taps that don't decode are left for other views, so each screen can handle its own payload.
+    /// Taps that don't decode are left for the other views on screen, so each screen can handle its own payload.
+    /// A tap none of them takes is dropped, so it never opens a screen that appears later.
     /// When several kinds of push share fields, tell them apart with a one-case enum:
     /// a push of another kind then doesn't decode, and goes to the screen it belongs to.
     ///

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.1
+
+- A tap that none of the views on screen takes is dropped. Before, it waited, and opened its screen when the person reached that screen later.
+- `decode(_:)` leaves out values JSON can't hold, such as a `Date` in a local notification's `userInfo`, instead of failing for the whole payload.
+
 ## 0.1.0
 
 First release.

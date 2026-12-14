@@ -129,7 +129,7 @@ NavigationStack(path: $path) {
 }
 ```
 
-A tap whose payload doesn't decode as `OrderPush` is left for another screen, so each screen handles only its own pushes. A tap that launched the app waits until a view that handles it appears.
+A tap whose payload doesn't decode as `OrderPush` is left for the other views on screen, so each screen handles only its own pushes. A tap that launched the app waits until views with `.onNotificationTap` appear. A tap that none of the views on screen takes is dropped, so it never opens a screen the person reaches later — put the handler on a view that is already on screen, such as the `NavigationStack` or the tab view, not on a screen deeper in.
 
 Give each payload type at least one required property. A type whose properties are all optional decodes from any payload, and would take every tap. When several kinds of push share fields, tell them apart with a one-case enum. A push of another kind then doesn't decode, and goes to the screen it belongs to:
 
@@ -141,7 +141,7 @@ struct OrderPush: Decodable {
 }
 ```
 
-The tap waits only while the person stays in the app: when they leave, an unhandled tap is dropped, so it never opens a screen later.
+A tap also never waits past the moment the person leaves the app.
 
 To handle every tap in one place, leave out the type:
 

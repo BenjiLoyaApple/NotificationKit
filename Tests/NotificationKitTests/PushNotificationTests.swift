@@ -22,6 +22,18 @@ struct PushNotificationTests {
     }
 
     @Test
+    func valuesJSONCannotHoldDoNotBreakDecoding() throws {
+        // Given
+        let notification = PushNotification(userInfo: ["orderID": "A1", "total": 42, "scheduledAt": Date(), "raw": Data([1])])
+
+        // When
+        let order = try notification.decode(OrderPush.self)
+
+        // Then
+        #expect(order == OrderPush(orderID: "A1", total: 42))
+    }
+
+    @Test
     func payloadOfAnotherShapeDoesNotDecode() {
         // Given
         let notification = PushNotification(userInfo: ["chatID": "C7"])

@@ -50,6 +50,7 @@ public struct PushNotification: Identifiable, @unchecked Sendable {
     /// Decodes your fields from the payload.
     ///
     /// The payload is read as JSON, so your type gets every top-level key you send, and ignores the rest.
+    /// Values JSON can't hold, such as a `Date` in a local notification's `userInfo`, are left out.
     /// Give the type at least one required property: a type whose properties are all optional
     /// decodes from any payload.
     ///
@@ -58,10 +59,11 @@ public struct PushNotification: Identifiable, @unchecked Sendable {
     ///   - decoder: The decoder to use, for example one with your date or key strategy.
     /// - Throws: `DecodingError` when the payload doesn't match the type.
     public func decode<T: Decodable>(_ type: T.Type, decoder: JSONDecoder = JSONDecoder()) throws -> T {
-        let object = Dictionary(userInfo.compactMap { key, value in (key as? String).map { ($0, value) } }) { first, _ in first }
-        guard JSONSerialization.isValidJSONObject(object) else {
-            throw DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: "The payload isn't valid JSON."))
+        let fields = userInfo.compactMap { key, value -> (String, Any)? in
+            guard let key = key as? String, JSONSerialization.isValidJSONObject([key: value]) else { return nil }
+            return (key, value)
         }
+        let object = Dictionary(fields) { first, _ in first }
         return try decoder.decode(type, from: JSONSerialization.data(withJSONObject: object))
     }
 
