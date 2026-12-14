@@ -42,10 +42,10 @@ struct NotificationsTests {
     }
 
     @Test
-    func tapWaitsForAViewThatHandlesIt() {
+    func tapWaitsForAViewThatHandlesIt() async {
         // Given
         let notifications = Notifications()
-        notifications.didReceive(PushNotification(userInfo: ["orderID": "A1"]), actionIdentifier: UNNotificationDefaultActionIdentifier)
+        await notifications.didReceive(PushNotification(userInfo: ["orderID": "A1"]), actionIdentifier: UNNotificationDefaultActionIdentifier)
         var orders: [String] = []
 
         // When
@@ -135,16 +135,49 @@ struct NotificationsTests {
     }
 
     @Test
-    func dismissingANotificationOpensNothing() {
+    func dismissingANotificationDoesNothing() async {
         // Given
         let notifications = Notifications()
+        var events: [String] = []
+        notifications.onTap = { _ in events.append("tap") }
+        notifications.onAction = { action, _ in events.append(action) }
 
         // When
-        notifications.didReceive(PushNotification(userInfo: ["orderID": "A1"]), actionIdentifier: UNNotificationDismissActionIdentifier)
-        notifications.didReceive(PushNotification(userInfo: ["orderID": "A2"]), actionIdentifier: "archive")
+        await notifications.didReceive(PushNotification(userInfo: ["orderID": "A1"]), actionIdentifier: UNNotificationDismissActionIdentifier)
 
         // Then
         #expect(notifications.pendingTap == nil)
+        #expect(events.isEmpty)
+    }
+
+    @Test
+    func buttonGoesToTheActionHandlerAndOpensNothing() async {
+        // Given
+        let notifications = Notifications()
+        var actions: [String] = []
+        notifications.onAction = { action, notification in actions.append("\(action) \(notification.body)") }
+
+        // When
+        await notifications.didReceive(PushNotification(body: "A2"), actionIdentifier: "archive")
+
+        // Then
+        #expect(actions == ["archive A2"])
+        #expect(notifications.pendingTap == nil)
+    }
+
+    @Test
+    func tapRunsTheTapHandlerAndWaitsForAView() async {
+        // Given
+        let notifications = Notifications()
+        var tapped: [String] = []
+        notifications.onTap = { tapped.append($0.body) }
+
+        // When
+        await notifications.didReceive(PushNotification(body: "A1"), actionIdentifier: UNNotificationDefaultActionIdentifier)
+
+        // Then
+        #expect(tapped == ["A1"])
+        #expect(notifications.pendingTap?.body == "A1")
     }
 
     @Test
@@ -160,10 +193,10 @@ struct NotificationsTests {
     }
 
     @Test
-    func leavingTheAppDropsAnUnhandledTap() {
+    func leavingTheAppDropsAnUnhandledTap() async {
         // Given
         let notifications = Notifications()
-        notifications.didReceive(PushNotification(userInfo: ["orderID": "A1"]), actionIdentifier: UNNotificationDefaultActionIdentifier)
+        await notifications.didReceive(PushNotification(userInfo: ["orderID": "A1"]), actionIdentifier: UNNotificationDefaultActionIdentifier)
 
         // When
         notifications.didLeaveApp()

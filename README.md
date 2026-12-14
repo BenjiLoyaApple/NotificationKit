@@ -218,23 +218,29 @@ The notification shows while the app is open, and a tap opens the screen that ha
 | `PushNotification` | read the title, body and payload, or decode the payload into your type |
 | `.onNotificationTap` | open the right screen when a notification is tapped |
 
-## Buttons on notifications
+## Work on tap, and buttons
 
-`.onNotificationTap` runs only when the person taps the notification itself; dismissing it opens nothing. To handle buttons you add with `UNNotificationCategory`, override the delegate method in your subclass and call `super`:
+To do something when a notification is tapped that isn't about a screen — refresh data, log an event — use `onTap`. It runs before the view opens the screen:
 
 ```swift
-final class AppDelegate: NotificationsAppDelegate {
-    nonisolated override func userNotificationCenter(
-        _ center: UNUserNotificationCenter,
-        didReceive response: UNNotificationResponse
-    ) async {
-        if response.actionIdentifier == "archive" {
-            // handle the button
-        }
-        await super.userNotificationCenter(center, didReceive: response)
+Notifications.shared.onTap = { notification in
+    if let order = try? notification.decode(OrderPush.self) {
+        try? await store.refreshOrder(order.orderID)
     }
 }
 ```
+
+Dismissing a notification opens nothing. Buttons you add with `UNNotificationCategory` go to `onAction`, and open nothing either:
+
+```swift
+Notifications.shared.onAction = { action, notification in
+    if action == "archive", let message = try? notification.decode(MessagePush.self) {
+        try? await inbox.archive(message.id)
+    }
+}
+```
+
+You never override the delegate's notification methods, so there is nothing to get wrong with Swift concurrency.
 
 ## How it works
 
@@ -242,6 +248,7 @@ final class AppDelegate: NotificationsAppDelegate {
 APNs ─► NotificationsAppDelegate ─► Notifications.shared ─┬─► onDeviceToken     token for your server or provider
                                                           ├─► presentationOptions banner while the app is open
                                                           ├─► onReceive          refresh data, in the background too
+                                                          ├─► onTap / onAction   work on tap, notification buttons
                                                           └─► pending tap ─► .onNotificationTap in your views
 ```
 

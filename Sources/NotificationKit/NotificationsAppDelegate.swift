@@ -18,9 +18,7 @@ import AppKit
 /// make it a subclass, and call `super` in the methods you override.
 ///
 /// At launch it registers for remote notifications, as Apple recommends doing on every launch.
-///
-/// Only a tap on the notification itself opens a screen. To handle buttons you add with a category,
-/// override ``userNotificationCenter(_:didReceive:)`` in your subclass, mark it `nonisolated`, and call `super`.
+/// You don't need to override its notification methods: ``Notifications`` has a handler for each event.
 @MainActor
 open class NotificationsAppDelegate: NSObject, UNUserNotificationCenterDelegate {
     #if canImport(UIKit)

@@ -70,6 +70,23 @@ public final class Notifications {
     /// when the closure returns, and that it failed when the closure throws.
     @ObservationIgnored public var onReceive: (@MainActor (PushNotification) async throws -> Void)?
 
+    /// Called when the person taps a notification, before a view opens its screen.
+    ///
+    /// Use it for work that doesn't belong to a view, such as refreshing the data the screen will show.
+    /// To open the screen, use ``SwiftUICore/View/onNotificationTap(_:perform:)`` in your views.
+    @ObservationIgnored public var onTap: (@MainActor (PushNotification) async -> Void)?
+
+    /// Called when the person chooses a button you added to the notification with a `UNNotificationCategory`.
+    ///
+    /// ```swift
+    /// Notifications.shared.onAction = { action, notification in
+    ///     if action == "archive" {
+    ///         try? await inbox.archive(notification.decode(MessagePush.self).id)
+    ///     }
+    /// }
+    /// ```
+    @ObservationIgnored public var onAction: (@MainActor (_ action: String, PushNotification) async -> Void)?
+
     /// How a notification shows while the app is open. By default as a banner, in Notification Center, with sound.
     ///
     /// Return `[]` to hide one, for example a message in the chat that's already on screen.
@@ -151,9 +168,16 @@ public final class Notifications {
         }
     }
 
-    func didReceive(_ notification: PushNotification, actionIdentifier: String) {
-        guard actionIdentifier == UNNotificationDefaultActionIdentifier else { return }
-        pendingTap = notification
+    func didReceive(_ notification: PushNotification, actionIdentifier: String) async {
+        switch actionIdentifier {
+        case UNNotificationDefaultActionIdentifier:
+            pendingTap = notification
+            await onTap?(notification)
+        case UNNotificationDismissActionIdentifier:
+            return
+        default:
+            await onAction?(actionIdentifier, notification)
+        }
     }
 
     func handlePendingTap(_ handle: (PushNotification) -> Bool) {
