@@ -1,0 +1,12 @@
+{
+  "Simulator Target Bundle": "com.example.yourapp",
+  "aps": {
+    "alert": {
+      "title": "Anna",
+      "body": "See you at 7?"
+    },
+    "sound": "default"
+  },
+  "type": "chat",
+  "chatID": "C7"
+}

@@ -1,0 +1,12 @@
+{
+  "Simulator Target Bundle": "com.example.yourapp",
+  "aps": {
+    "alert": {
+      "title": "Order shipped",
+      "body": "Your order A1 is on its way."
+    },
+    "sound": "default"
+  },
+  "type": "order",
+  "orderID": "A1"
+}

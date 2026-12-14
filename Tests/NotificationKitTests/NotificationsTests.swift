@@ -158,4 +158,17 @@ struct NotificationsTests {
         // Then
         #expect(status == nil)
     }
+
+    @Test
+    func leavingTheAppDropsAnUnhandledTap() {
+        // Given
+        let notifications = Notifications()
+        notifications.didReceive(PushNotification(userInfo: ["orderID": "A1"]), actionIdentifier: UNNotificationDefaultActionIdentifier)
+
+        // When
+        notifications.didLeaveApp()
+
+        // Then
+        #expect(notifications.pendingTap == nil)
+    }
 }

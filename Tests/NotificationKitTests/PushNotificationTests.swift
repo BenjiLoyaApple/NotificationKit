@@ -71,4 +71,25 @@ struct PushNotificationTests {
         // Then
         #expect(!notification.hasAlert)
     }
+
+    private struct ChatPush: Decodable {
+        enum Kind: String, Decodable { case chat }
+        let type: Kind
+        let id: String
+    }
+
+    @Test
+    func pushOfAnotherKindDoesNotDecode() {
+        // Given
+        let order = PushNotification(userInfo: ["type": "order", "id": "A1"])
+        let chat = PushNotification(userInfo: ["type": "chat", "id": "C7"])
+
+        // When
+        let fromOrder = try? order.decode(ChatPush.self)
+        let fromChat = try? chat.decode(ChatPush.self)
+
+        // Then
+        #expect(fromOrder == nil)
+        #expect(fromChat?.id == "C7")
+    }
 }

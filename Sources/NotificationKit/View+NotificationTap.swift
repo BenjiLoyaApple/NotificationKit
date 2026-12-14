@@ -6,6 +6,9 @@ extension View {
     ///
     /// A tap that launched the app waits until a view with this modifier appears, so cold launches work too.
     ///
+    /// This form takes every tap. Use it once, near the root, or use the typed form on each screen — not both,
+    /// or the typed handlers may miss their taps.
+    ///
     /// ```swift
     /// NavigationStack(path: $path) { … }
     ///     .onNotificationTap { notification in
@@ -21,10 +24,14 @@ extension View {
 
     /// Runs the action when the person taps a notification whose payload decodes as the type.
     ///
-    /// Taps that don't decode are left for other views, so each screen can handle its own payload:
+    /// Taps that don't decode are left for other views, so each screen can handle its own payload.
+    /// When several kinds of push share fields, tell them apart with a one-case enum:
+    /// a push of another kind then doesn't decode, and goes to the screen it belongs to.
     ///
     /// ```swift
     /// struct OrderPush: Decodable {
+    ///     enum Kind: String, Decodable { case order }
+    ///     let type: Kind
     ///     let orderID: String
     /// }
     ///

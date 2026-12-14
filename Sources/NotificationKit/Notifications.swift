@@ -45,6 +45,7 @@ public final class Notifications {
     public private(set) var registrationError: (any Error)?
 
     /// The tap waiting for a view to handle it, such as the one that launched the app.
+    /// Dropped when the person leaves the app, so an old tap never opens a screen later.
     private(set) var pendingTap: PushNotification?
 
     /// Called with the device token when the app gets it, and at once if it already has one.
@@ -106,12 +107,21 @@ public final class Notifications {
         Task { await refreshAuthorizationStatus() }
         #if canImport(UIKit)
         let didBecomeActive = UIApplication.didBecomeActiveNotification
+        let didLeave = UIApplication.didEnterBackgroundNotification
         #else
         let didBecomeActive = NSApplication.didBecomeActiveNotification
+        let didLeave = NSApplication.didResignActiveNotification
         #endif
         NotificationCenter.default.addObserver(forName: didBecomeActive, object: nil, queue: .main) { _ in
             Task { @MainActor in await Notifications.shared.refreshAuthorizationStatus() }
         }
+        NotificationCenter.default.addObserver(forName: didLeave, object: nil, queue: .main) { _ in
+            Task { @MainActor in Notifications.shared.didLeaveApp() }
+        }
+    }
+
+    func didLeaveApp() {
+        pendingTap = nil
     }
 
     func didRegister(deviceToken: Data) {

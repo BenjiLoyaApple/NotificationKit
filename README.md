@@ -2,7 +2,13 @@
 
 [![Tests](https://github.com/BenjiLoyaApple/NotificationKit/actions/workflows/tests.yml/badge.svg)](https://github.com/BenjiLoyaApple/NotificationKit/actions/workflows/tests.yml)
 
-Push notifications for SwiftUI, without the boilerplate. Ask for permission, get the device token, turn payloads into your own types, and open the right screen when a notification is tapped — even when the tap launched the app. Works with any provider: APNs, Firebase, OneSignal or your own server. iOS 17 and macOS 14, no dependencies.
+Push notifications for SwiftUI, without the boilerplate. Ask for permission, get the device token, turn payloads into your own types, and open the right screen when a notification is tapped — even when the tap launched the app. Works with any provider: APNs, Firebase, CloudKit, OneSignal or your own server.
+
+- **No method swizzling, no magic.** One app delegate you can read in a minute, or subclass.
+- **Typed payloads.** A push becomes your `Decodable` type.
+- **Taps that open the right screen**, after a cold launch too.
+- **Swift 6, `@Observable`, async/await.** No callbacks, no Combine, no dependencies.
+- iOS 17, iPadOS 17, Mac Catalyst 17, macOS 14 and visionOS 1.
 
 ```swift
 ContentView()
@@ -44,7 +50,7 @@ Or in `Package.swift`:
 .package(url: "https://github.com/BenjiLoyaApple/NotificationKit", from: "0.1.0")
 ```
 
-Turn on the **Push Notifications** capability for your app target. For pushes that refresh data in the background, also turn on **Background Modes › Remote notifications**.
+Requires Xcode 26. Turn on the **Push Notifications** capability for your app target. For pushes that refresh data in the background, also turn on **Background Modes › Remote notifications**.
 
 ## 1. Add the app delegate
 
@@ -124,19 +130,17 @@ NavigationStack(path: $path) {
 
 A tap whose payload doesn't decode as `OrderPush` is left for another screen, so each screen handles only its own pushes. A tap that launched the app waits until a view that handles it appears.
 
-Give each payload type at least one required property. A type whose properties are all optional decodes from any payload, and would take every tap. When several kinds of push share fields, add a `type` field and check it:
+Give each payload type at least one required property. A type whose properties are all optional decodes from any payload, and would take every tap. When several kinds of push share fields, tell them apart with a one-case enum. A push of another kind then doesn't decode, and goes to the screen it belongs to:
 
 ```swift
 struct OrderPush: Decodable {
-    let type: String
+    enum Kind: String, Decodable { case order }
+    let type: Kind
     let orderID: String
 }
-
-.onNotificationTap(OrderPush.self) { push in
-    guard push.type == "order" else { return }
-    path.append(push.orderID)
-}
 ```
+
+The tap waits only while the person stays in the app: when they leave, an unhandled tap is dropped, so it never opens a screen later.
 
 To handle every tap in one place, leave out the type:
 
@@ -145,6 +149,8 @@ To handle every tap in one place, leave out the type:
     router.open(notification.userInfo)
 }
 ```
+
+This form takes every tap, so use it once, near the root — or the typed form on each screen, not both.
 
 ## 5. Refresh data when a push arrives
 
@@ -180,6 +186,29 @@ Notifications.shared.onDeviceToken = { token in
 
 Topics, FCM tokens and everything else stay as in the Firebase documentation.
 
+## CloudKit subscriptions
+
+Nothing to set up: CloudKit registers the device itself. Pushes from a `CKSubscription` arrive like any other, so `onReceive` and `.onNotificationTap` see them. Read CloudKit's fields with `CKNotification`:
+
+```swift
+Notifications.shared.onReceive = { notification in
+    guard let query = CKNotification(fromRemoteNotificationDictionary: notification.userInfo) as? CKQueryNotification,
+          let recordID = query.recordID
+    else { return }
+    try await store.refresh(recordID)
+}
+```
+
+## Try it in the Simulator
+
+The `Examples` folder has two pushes: an order and a chat message. Set `Simulator Target Bundle` to your app's bundle identifier and drag the file onto the Simulator, or send it from Terminal:
+
+```bash
+xcrun simctl push booted com.example.yourapp Examples/order.apns
+```
+
+The notification shows while the app is open, and a tap opens the screen that handles `OrderPush`.
+
 ## What's inside
 
 | Type | Use it to |
@@ -206,6 +235,25 @@ final class AppDelegate: NotificationsAppDelegate {
     }
 }
 ```
+
+## How it works
+
+```
+APNs ─► NotificationsAppDelegate ─► Notifications.shared ─┬─► onDeviceToken     token for your server or provider
+                                                          ├─► presentationOptions banner while the app is open
+                                                          ├─► onReceive          refresh data, in the background too
+                                                          └─► pending tap ─► .onNotificationTap in your views
+```
+
+The delegate turns the system's callbacks into a `PushNotification` and hands it to `Notifications.shared`, which is observable and lives on the main actor. A tap stays pending until a view takes it, which is how a tap that launched the app reaches a screen that didn't exist yet.
+
+## FAQ
+
+**Why an app delegate, and not swizzling?** SwiftUI has no API for the device token: it comes only to the app delegate. Swizzling it, as some SDKs do, is hidden and breaks when two libraries do it. A delegate you add yourself is visible, and you can subclass it.
+
+**Why a shared instance?** The system has one notification center and one app delegate per app. `Notifications.shared` mirrors that, the way `UNUserNotificationCenter.current()` does.
+
+**Does it schedule local notifications or subscribe to topics?** No. Scheduling stays with `UNUserNotificationCenter`, and topics or subscriptions with your provider. Local notifications you schedule do show and open screens through NotificationKit.
 
 ## Testing your handlers
 
