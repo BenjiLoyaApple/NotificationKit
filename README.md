@@ -9,6 +9,7 @@ Push notifications for SwiftUI, without the boilerplate. Ask for permission, get
 - **Taps that open the right screen**, after a cold launch too.
 - **Swift 6, `@Observable`, async/await.** No callbacks, no Combine, no dependencies.
 - iOS 17, iPadOS 17, Mac Catalyst 17, macOS 14 and visionOS 1.
+- Tested in a shipping-ready app with Firebase Cloud Messaging on iPhone and Mac.
 
 ```swift
 ContentView()
