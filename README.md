@@ -1,0 +1,193 @@
+# NotificationKit
+
+[![Tests](https://github.com/BenjiLoyaApple/NotificationKit/actions/workflows/tests.yml/badge.svg)](https://github.com/BenjiLoyaApple/NotificationKit/actions/workflows/tests.yml)
+
+Push notifications for SwiftUI, without the boilerplate. Ask for permission, get the device token, turn payloads into your own types, and open the right screen when a notification is tapped — even when the tap launched the app. Works with any provider: APNs, Firebase, OneSignal or your own server. iOS 17 and macOS 14, no dependencies.
+
+```swift
+ContentView()
+    .onNotificationTap(OrderPush.self) { push in
+        path.append(push.orderID)
+    }
+```
+
+## Why you need it
+
+SwiftUI has no API for push notifications. Every app ends up writing the same code:
+
+- an `AppDelegate`, wired in with `@UIApplicationDelegateAdaptor`, just to get the device token;
+- `UNUserNotificationCenterDelegate` methods to show notifications while the app is open, and to learn about taps;
+- parsing `[AnyHashable: Any]` by hand, key by key;
+- a way to get a tap from the delegate to the right screen — and to keep it until that screen exists, when the tap launched the app;
+- keeping the permission state current after the person changes it in Settings.
+
+| Problem | What NotificationKit does |
+| --- | --- |
+| No device token in SwiftUI | `NotificationsAppDelegate` registers at launch and hands you the token |
+| Delegate boilerplate | the delegate is written once, in the package |
+| Untyped payloads | `decode(_:)` turns a payload into your `Decodable` type |
+| Taps far from the UI | `.onNotificationTap` runs on the screen that handles it, after a cold launch too |
+| Stale permission state | `authorizationStatus` is observable and refreshes when the app becomes active |
+| Duplicate handling | a visible push in the open app runs your handler once, not twice |
+
+## Installation
+
+In Xcode, choose **File › Add Package Dependencies** and enter:
+
+```
+https://github.com/BenjiLoyaApple/NotificationKit
+```
+
+Or in `Package.swift`:
+
+```swift
+.package(url: "https://github.com/BenjiLoyaApple/NotificationKit", from: "0.1.0")
+```
+
+Turn on the **Push Notifications** capability for your app target. For pushes that refresh data in the background, also turn on **Background Modes › Remote notifications**.
+
+## 1. Add the app delegate
+
+```swift
+import NotificationKit
+import SwiftUI
+
+@main
+struct MyApp: App {
+    @UIApplicationDelegateAdaptor(NotificationsAppDelegate.self) private var appDelegate
+
+    var body: some Scene {
+        WindowGroup {
+            ContentView()
+        }
+    }
+}
+```
+
+On macOS, use `@NSApplicationDelegateAdaptor`. If your app already has an app delegate, make it a subclass of `NotificationsAppDelegate` and call `super` in the methods you override:
+
+```swift
+final class AppDelegate: NotificationsAppDelegate {
+    override func application(
+        _ application: UIApplication,
+        didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
+    ) -> Bool {
+        // your setup
+        return super.application(application, didFinishLaunchingWithOptions: launchOptions)
+    }
+}
+```
+
+## 2. Ask for permission
+
+```swift
+Button("Turn On Notifications") {
+    Task { try await Notifications.shared.requestAuthorization() }
+}
+.disabled(Notifications.shared.authorizationStatus != .notDetermined)
+```
+
+`authorizationStatus` is observable: views update when the person answers, and when they come back from Settings.
+
+## 3. Send the device token
+
+The app registers for remote notifications at every launch, as Apple recommends. Give the token to your server or provider:
+
+```swift
+Notifications.shared.onDeviceToken = { token in
+    Task { try await api.saveDeviceToken(token) }
+}
+```
+
+The handler also runs at once if the app already has a token, so it doesn't matter when you set it. `Notifications.shared.deviceTokenString` gives the token in the hexadecimal form most servers expect.
+
+## 4. Open the right screen on tap
+
+Describe your payload as a `Decodable` type:
+
+```swift
+struct OrderPush: Decodable {
+    let orderID: String
+}
+```
+
+and handle it on the screen it belongs to:
+
+```swift
+NavigationStack(path: $path) {
+    OrdersView()
+}
+.onNotificationTap(OrderPush.self) { push in
+    path.append(push.orderID)
+}
+```
+
+A tap whose payload doesn't decode as `OrderPush` is left for another screen, so each screen handles only its own pushes. A tap that launched the app waits until a view that handles it appears.
+
+To handle every tap in one place, leave out the type:
+
+```swift
+.onNotificationTap { notification in
+    router.open(notification.userInfo)
+}
+```
+
+## 5. Refresh data when a push arrives
+
+```swift
+Notifications.shared.onReceive = { notification in
+    if let order = try? notification.decode(OrderPush.self) {
+        try await store.refreshOrder(order.orderID)
+    }
+}
+```
+
+It runs when a notification arrives while the app is open, and in the background for pushes with `"content-available": 1`. In the background, the app tells the system it got new data when the closure returns, and that it failed when it throws.
+
+## Showing notifications in the open app
+
+By default a notification shows as a banner, in Notification Center, with sound — even while the app is open. Decide per notification:
+
+```swift
+Notifications.shared.presentationOptions = { notification in
+    notification.userInfo["chatID"] as? String == currentChatID ? [] : [.banner, .sound]
+}
+```
+
+## Firebase Cloud Messaging
+
+Hand the APNs token to Firebase, and turn off Firebase's method swizzling, since NotificationKit is the app delegate. In `Info.plist`, set `FirebaseAppDelegateProxyEnabled` to `NO`, then:
+
+```swift
+Notifications.shared.onDeviceToken = { token in
+    Messaging.messaging().apnsToken = token
+}
+```
+
+Topics, FCM tokens and everything else stay as in the Firebase documentation.
+
+## What's inside
+
+| Type | Use it to |
+| --- | --- |
+| `NotificationsAppDelegate` | connect the system's callbacks; use it as is, or subclass it |
+| `Notifications` | permission, device token, received pushes, foreground presentation |
+| `PushNotification` | read the title, body, payload, and the action the person chose |
+| `.onNotificationTap` | open the right screen when a notification is tapped |
+
+## Testing your handlers
+
+`PushNotification` has a public initializer, so you can call your own handlers in tests and previews:
+
+```swift
+let push = PushNotification(title: "Shipped", userInfo: ["orderID": "A1"])
+try await handleOrderPush(push)
+```
+
+## Changes
+
+See [CHANGELOG.md](CHANGELOG.md).
+
+## License
+
+MIT. See [LICENSE](LICENSE).

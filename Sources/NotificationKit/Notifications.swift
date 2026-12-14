@@ -1,0 +1,158 @@
+import Foundation
+import Observation
+import UserNotifications
+#if canImport(UIKit)
+import UIKit
+#else
+import AppKit
+#endif
+
+// MARK: - Notifications
+/// The app's notifications: permission, device token, and what happens when one arrives.
+///
+/// Set it up once, when the app starts:
+///
+/// ```swift
+/// @main
+/// struct MyApp: App {
+///     @UIApplicationDelegateAdaptor(NotificationsAppDelegate.self) private var appDelegate
+///
+///     init() {
+///         Notifications.shared.onDeviceToken = { token in
+///             // send the token to your server or provider
+///         }
+///     }
+/// }
+/// ```
+///
+/// Its properties are observable, so views update when the permission or the token changes.
+@MainActor
+@Observable
+public final class Notifications {
+    /// The app's notifications.
+    public static let shared = Notifications()
+
+    /// Whether the app may show notifications.
+    ///
+    /// Updated at launch, after ``requestAuthorization(options:)``, and when the app becomes active,
+    /// so a change in Settings shows up when the person comes back.
+    public private(set) var authorizationStatus: UNAuthorizationStatus = .notDetermined
+
+    /// The device token from Apple Push Notification service, once the app has it.
+    public private(set) var deviceToken: Data?
+
+    /// Why the app couldn't get a device token, for example a missing Push Notifications capability.
+    public private(set) var registrationError: (any Error)?
+
+    /// The tap waiting for a view to handle it, such as the one that launched the app.
+    private(set) var pendingTap: PushNotification?
+
+    /// Called with the device token when the app gets it, and at once if it already has one.
+    ///
+    /// Send the token to your server, or hand it to your provider:
+    ///
+    /// ```swift
+    /// Notifications.shared.onDeviceToken = { token in
+    ///     Messaging.messaging().apnsToken = token
+    /// }
+    /// ```
+    @ObservationIgnored public var onDeviceToken: (@MainActor (Data) -> Void)? {
+        didSet {
+            if let deviceToken { onDeviceToken?(deviceToken) }
+        }
+    }
+
+    /// Called when a notification arrives: while the app is open, and in the background
+    /// for pushes with `content-available`.
+    ///
+    /// Use it to refresh data. In the background, the app tells the system it got new data
+    /// when the closure returns, and that it failed when the closure throws.
+    @ObservationIgnored public var onReceive: (@MainActor (PushNotification) async throws -> Void)?
+
+    /// How a notification shows while the app is open. By default as a banner, in Notification Center, with sound.
+    ///
+    /// Return `[]` to hide one, for example a message in the chat that's already on screen.
+    @ObservationIgnored public var presentationOptions: @MainActor (PushNotification) -> UNNotificationPresentationOptions = { _ in
+        [.banner, .list, .sound]
+    }
+
+    init() {}
+
+    /// The device token as a hexadecimal string, the form most servers expect.
+    public var deviceTokenString: String? {
+        deviceToken?.map { String(format: "%02x", $0) }.joined()
+    }
+
+    /// Asks the person to allow notifications.
+    ///
+    /// The system shows its alert only the first time; later calls return the person's choice at once.
+    ///
+    /// - Parameter options: What notifications may do. By default: alerts, badges and sounds.
+    /// - Returns: Whether notifications are allowed.
+    @discardableResult
+    public func requestAuthorization(options: UNAuthorizationOptions = [.alert, .badge, .sound]) async throws -> Bool {
+        let granted = try await UNUserNotificationCenter.current().requestAuthorization(options: options)
+        await refreshAuthorizationStatus()
+        return granted
+    }
+
+    /// Reads ``authorizationStatus`` again from the system.
+    public func refreshAuthorizationStatus() async {
+        authorizationStatus = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
+    }
+
+    // MARK: Events
+    func start() {
+        Task { await refreshAuthorizationStatus() }
+        #if canImport(UIKit)
+        let didBecomeActive = UIApplication.didBecomeActiveNotification
+        #else
+        let didBecomeActive = NSApplication.didBecomeActiveNotification
+        #endif
+        NotificationCenter.default.addObserver(forName: didBecomeActive, object: nil, queue: .main) { _ in
+            Task { @MainActor in await Notifications.shared.refreshAuthorizationStatus() }
+        }
+    }
+
+    func didRegister(deviceToken: Data) {
+        self.deviceToken = deviceToken
+        registrationError = nil
+        onDeviceToken?(deviceToken)
+    }
+
+    func didFailToRegister(_ error: any Error) {
+        registrationError = error
+    }
+
+    func willPresent(_ notification: PushNotification) -> UNNotificationPresentationOptions {
+        if let onReceive {
+            Task { try? await onReceive(notification) }
+        }
+        return presentationOptions(notification)
+    }
+
+    func didReceiveRemote(_ notification: PushNotification, isActive: Bool) async -> ReceiveResult {
+        guard !(isActive && notification.hasAlert), let onReceive else { return .noData }
+        do {
+            try await onReceive(notification)
+            return .newData
+        } catch {
+            return .failed
+        }
+    }
+
+    func didTap(_ notification: PushNotification) {
+        pendingTap = notification
+    }
+
+    func handlePendingTap(_ handle: (PushNotification) -> Bool) {
+        guard let pendingTap, handle(pendingTap) else { return }
+        self.pendingTap = nil
+    }
+
+    enum ReceiveResult {
+        case newData
+        case noData
+        case failed
+    }
+}

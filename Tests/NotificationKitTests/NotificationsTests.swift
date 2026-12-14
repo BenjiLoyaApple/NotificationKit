@@ -1,0 +1,135 @@
+import Foundation
+import Testing
+@testable import NotificationKit
+
+@MainActor
+struct NotificationsTests {
+    private struct OrderPush: Decodable {
+        let orderID: String
+    }
+
+    private struct Failure: Error {}
+
+    @Test
+    func tokenIsGivenToAHandlerSetLater() {
+        // Given
+        let notifications = Notifications()
+        notifications.didRegister(deviceToken: Data([0x0a, 0xff]))
+        var received: Data?
+
+        // When
+        notifications.onDeviceToken = { received = $0 }
+
+        // Then
+        #expect(received == Data([0x0a, 0xff]))
+        #expect(notifications.deviceTokenString == "0aff")
+    }
+
+    @Test
+    func newTokenReachesTheHandler() {
+        // Given
+        let notifications = Notifications()
+        var received: [Data] = []
+        notifications.onDeviceToken = { received.append($0) }
+
+        // When
+        notifications.didRegister(deviceToken: Data([1]))
+        notifications.didRegister(deviceToken: Data([2]))
+
+        // Then
+        #expect(received == [Data([1]), Data([2])])
+    }
+
+    @Test
+    func tapWaitsForAViewThatHandlesIt() {
+        // Given
+        let notifications = Notifications()
+        notifications.didTap(PushNotification(userInfo: ["orderID": "A1"]))
+        var orders: [String] = []
+
+        // When
+        notifications.handlePendingTap { notification in
+            (try? notification.decode([String: Int].self)) != nil
+        }
+        notifications.handlePendingTap { notification in
+            guard let order = try? notification.decode(OrderPush.self) else { return false }
+            orders.append(order.orderID)
+            return true
+        }
+
+        // Then
+        #expect(orders == ["A1"])
+        #expect(notifications.pendingTap == nil)
+    }
+
+    @Test
+    func backgroundPushReportsNewData() async {
+        // Given
+        let notifications = Notifications()
+        var received: [String] = []
+        notifications.onReceive = { received.append($0.body) }
+
+        // When
+        let result = await notifications.didReceiveRemote(PushNotification(body: "Sync"), isActive: false)
+
+        // Then
+        #expect(result == .newData)
+        #expect(received == ["Sync"])
+    }
+
+    @Test
+    func failedRefreshReportsFailure() async {
+        // Given
+        let notifications = Notifications()
+        notifications.onReceive = { _ in throw Failure() }
+
+        // When
+        let result = await notifications.didReceiveRemote(PushNotification(), isActive: false)
+
+        // Then
+        #expect(result == .failed)
+    }
+
+    @Test
+    func withoutAHandlerThereIsNoData() async {
+        // Given
+        let notifications = Notifications()
+
+        // When
+        let result = await notifications.didReceiveRemote(PushNotification(), isActive: false)
+
+        // Then
+        #expect(result == .noData)
+    }
+
+    @Test
+    func visiblePushInTheOpenAppIsHandledOnce() async {
+        // Given
+        let notifications = Notifications()
+        var count = 0
+        notifications.onReceive = { _ in count += 1 }
+        let push = PushNotification(userInfo: ["aps": ["alert": "Hi", "content-available": 1]])
+
+        // When
+        let result = await notifications.didReceiveRemote(push, isActive: true)
+
+        // Then
+        #expect(result == .noData)
+        #expect(count == 0)
+    }
+
+    @Test
+    func presentationFollowsYourRule() {
+        // Given
+        let notifications = Notifications()
+        notifications.presentationOptions = { $0.title == "Muted" ? [] : [.banner] }
+
+        // When
+        let muted = notifications.willPresent(PushNotification(title: "Muted"))
+        let shown = notifications.willPresent(PushNotification(title: "Order"))
+
+        // Then
+        #expect(muted == [])
+        #expect(shown == [.banner])
+    }
+}
