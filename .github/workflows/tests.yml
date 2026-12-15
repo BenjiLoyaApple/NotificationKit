@@ -14,3 +14,18 @@ jobs:
         run: xcodebuild test -scheme NotificationKit -destination 'platform=macOS'
       - name: Build for iOS
         run: xcodebuild build -scheme NotificationKit -destination 'generic/platform=iOS Simulator'
+      - name: Select an available iPhone simulator
+        run: |
+          device=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]
+          print(next(d["udid"] for runtime, group in devices.items()
+                     if ".iOS-" in runtime for d in group if d["name"].startswith("iPhone")))
+          ')
+          echo "ORDERS_SIMULATOR=$device" >> "$GITHUB_ENV"
+      - name: Test iOS delegate forwarding
+        run: xcodebuild test -scheme NotificationKit -destination "id=$ORDERS_SIMULATOR" -parallel-testing-enabled NO
+      - name: Test system notification taps with the standard delegate
+        run: python3 Examples/Orders/test-pushes.py "$ORDERS_SIMULATOR"
+      - name: Test system notification taps with a custom delegate
+        run: python3 Examples/Orders/test-pushes.py "$ORDERS_SIMULATOR" --scheme "Orders Forwarding"

@@ -1,0 +1,269 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+
+	};
+	objectVersion = 77;
+	objects = {
+		00000000000000000000000A = {
+			isa = "PBXFileSystemSynchronizedRootGroup";
+			path = "Orders";
+			sourceTree = "<group>";
+		};
+		00000000000000000000000B = {
+			isa = "PBXFileReference";
+			explicitFileType = "wrapper.application";
+			path = "Orders.app";
+			sourceTree = "BUILT_PRODUCTS_DIR";
+		};
+		00000000000000000000000C = {
+			isa = "XCBuildConfiguration";
+			name = "Debug";
+			buildSettings = {
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = "org.example.NotificationKitOrders";
+				GENERATE_INFOPLIST_FILE = "YES";
+				INFOPLIST_KEY_UILaunchScreen_Generation = "YES";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = "YES";
+			};
+		};
+		00000000000000000000000D = {
+			isa = "XCBuildConfiguration";
+			name = "Release";
+			buildSettings = {
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = "org.example.NotificationKitOrders";
+				GENERATE_INFOPLIST_FILE = "YES";
+				INFOPLIST_KEY_UILaunchScreen_Generation = "YES";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = "YES";
+			};
+		};
+		00000000000000000000000E = {
+			isa = "XCBuildConfiguration";
+			name = "Forwarding";
+			buildSettings = {
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = "org.example.NotificationKitOrders";
+				GENERATE_INFOPLIST_FILE = "YES";
+				INFOPLIST_KEY_UILaunchScreen_Generation = "YES";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = "YES";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) FORWARDING";
+			};
+		};
+		00000000000000000000000F = {
+			isa = "XCConfigurationList";
+			buildConfigurations = ("00000000000000000000000C", "00000000000000000000000D", "00000000000000000000000E");
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = "Debug";
+		};
+		000000000000000000000010 = {
+			isa = "PBXSourcesBuildPhase";
+			buildActionMask = 2147483647;
+			files = ("00000000000000000000003D");
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		000000000000000000000011 = {
+			isa = "PBXFrameworksBuildPhase";
+			buildActionMask = 2147483647;
+			files = ("000000000000000000000040");
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		000000000000000000000012 = {
+			isa = "PBXNativeTarget";
+			name = "Orders";
+			productName = "Orders";
+			buildConfigurationList = "00000000000000000000000F";
+			buildPhases = ("000000000000000000000010", "000000000000000000000011");
+			buildRules = ();
+			dependencies = ();
+			fileSystemSynchronizedGroups = ("00000000000000000000000A");
+			packageProductDependencies = ("00000000000000000000003F");
+			productReference = "00000000000000000000000B";
+			productType = "com.apple.product-type.application";
+		};
+		00000000000000000000001E = {
+			isa = "PBXFileSystemSynchronizedRootGroup";
+			path = "OrdersUITests";
+			sourceTree = "<group>";
+		};
+		00000000000000000000001F = {
+			isa = "PBXFileReference";
+			explicitFileType = "wrapper.cfbundle";
+			path = "OrdersUITests.xctest";
+			sourceTree = "BUILT_PRODUCTS_DIR";
+		};
+		000000000000000000000020 = {
+			isa = "XCBuildConfiguration";
+			name = "Debug";
+			buildSettings = {
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = "org.example.NotificationKitOrdersUITests";
+				GENERATE_INFOPLIST_FILE = "YES";
+				TEST_TARGET_NAME = "Orders";
+			};
+		};
+		000000000000000000000021 = {
+			isa = "XCBuildConfiguration";
+			name = "Release";
+			buildSettings = {
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = "org.example.NotificationKitOrdersUITests";
+				GENERATE_INFOPLIST_FILE = "YES";
+				TEST_TARGET_NAME = "Orders";
+			};
+		};
+		000000000000000000000022 = {
+			isa = "XCBuildConfiguration";
+			name = "Forwarding";
+			buildSettings = {
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = "org.example.NotificationKitOrdersUITests";
+				GENERATE_INFOPLIST_FILE = "YES";
+				TEST_TARGET_NAME = "Orders";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) FORWARDING";
+			};
+		};
+		000000000000000000000023 = {
+			isa = "XCConfigurationList";
+			buildConfigurations = ("000000000000000000000020", "000000000000000000000021", "000000000000000000000022");
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = "Debug";
+		};
+		000000000000000000000024 = {
+			isa = "PBXSourcesBuildPhase";
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		000000000000000000000025 = {
+			isa = "PBXFrameworksBuildPhase";
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		000000000000000000000026 = {
+			isa = "PBXNativeTarget";
+			name = "OrdersUITests";
+			productName = "OrdersUITests";
+			buildConfigurationList = "000000000000000000000023";
+			buildPhases = ("000000000000000000000024", "000000000000000000000025");
+			buildRules = ();
+			dependencies = ("000000000000000000000042");
+			fileSystemSynchronizedGroups = ("00000000000000000000001E");
+			packageProductDependencies = ();
+			productReference = "00000000000000000000001F";
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		00000000000000000000003C = {
+			isa = "PBXFileReference";
+			lastKnownFileType = "sourcecode.swift";
+			path = "../ForwardingAppDelegate.swift";
+			sourceTree = "<group>";
+		};
+		00000000000000000000003D = {
+			isa = "PBXBuildFile";
+			fileRef = "00000000000000000000003C";
+		};
+		00000000000000000000003E = {
+			isa = "XCLocalSwiftPackageReference";
+			relativePath = "../..";
+		};
+		00000000000000000000003F = {
+			isa = "XCSwiftPackageProductDependency";
+			package = "00000000000000000000003E";
+			productName = "NotificationKit";
+		};
+		000000000000000000000040 = {
+			isa = "PBXBuildFile";
+			productRef = "00000000000000000000003F";
+		};
+		000000000000000000000041 = {
+			isa = "PBXContainerItemProxy";
+			containerPortal = "000000000000000000000001";
+			proxyType = 1;
+			remoteGlobalIDString = "000000000000000000000012";
+			remoteInfo = "Orders";
+		};
+		000000000000000000000042 = {
+			isa = "PBXTargetDependency";
+			target = "000000000000000000000012";
+			targetProxy = "000000000000000000000041";
+		};
+		000000000000000000000002 = {
+			isa = "PBXGroup";
+			children = ("00000000000000000000000A", "00000000000000000000001E", "00000000000000000000003C", "000000000000000000000003");
+			sourceTree = "<group>";
+		};
+		000000000000000000000003 = {
+			isa = "PBXGroup";
+			name = "Products";
+			children = ("00000000000000000000000B", "00000000000000000000001F");
+			sourceTree = "<group>";
+		};
+		000000000000000000000046 = {
+			isa = "XCBuildConfiguration";
+			name = "Debug";
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				IPHONEOS_DEPLOYMENT_TARGET = "17.0";
+				SDKROOT = "iphoneos";
+				SWIFT_VERSION = "6.0";
+				TARGETED_DEVICE_FAMILY = "1,2";
+				CODE_SIGN_STYLE = "Automatic";
+				ONLY_ACTIVE_ARCH = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+		};
+		000000000000000000000047 = {
+			isa = "XCBuildConfiguration";
+			name = "Release";
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				IPHONEOS_DEPLOYMENT_TARGET = "17.0";
+				SDKROOT = "iphoneos";
+				SWIFT_VERSION = "6.0";
+				TARGETED_DEVICE_FAMILY = "1,2";
+				CODE_SIGN_STYLE = "Automatic";
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+			};
+		};
+		000000000000000000000048 = {
+			isa = "XCBuildConfiguration";
+			name = "Forwarding";
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				IPHONEOS_DEPLOYMENT_TARGET = "17.0";
+				SDKROOT = "iphoneos";
+				SWIFT_VERSION = "6.0";
+				TARGETED_DEVICE_FAMILY = "1,2";
+				CODE_SIGN_STYLE = "Automatic";
+				ONLY_ACTIVE_ARCH = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+		};
+		000000000000000000000004 = {
+			isa = "XCConfigurationList";
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = "Debug";
+			buildConfigurations = ("000000000000000000000046", "000000000000000000000047", "000000000000000000000048");
+		};
+		000000000000000000000001 = {
+			isa = "PBXProject";
+			attributes = {
+				LastUpgradeCheck = "2600";
+			};
+			buildConfigurationList = "000000000000000000000004";
+			developmentRegion = "en";
+			knownRegions = ("en", "Base");
+			mainGroup = "000000000000000000000002";
+			productRefGroup = "000000000000000000000003";
+			packageReferences = ("00000000000000000000003E");
+			projectDirPath = "";
+			projectRoot = "";
+			preferredProjectObjectVersion = 77;
+			targets = ("000000000000000000000012", "000000000000000000000026");
+		};
+	};
+	rootObject = "000000000000000000000001";
+}

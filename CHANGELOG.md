@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.1
+
+- Finish notification responses on the main actor. This fixes a UIKit crash when tapping a banner to resume a backgrounded app. Existing async response overrides still run.
+- Open the Orders example in Xcode to try the standard adapter or an existing app delegate. Simulator UI tests send an order notification and check navigation from a cold launch, the background, and the foreground.
+
 ## 0.2.0
 
 - Existing delegates can retain the adapter and forward callbacks. `Notifications.shared.start()` observes lifecycle and permission changes without assigning a notification center delegate.

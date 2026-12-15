@@ -7,6 +7,11 @@ let package = Package(
     products: [.library(name: "NotificationKit", targets: ["NotificationKit"])],
     targets: [
         .target(name: "NotificationKit"),
-        .testTarget(name: "NotificationKitTests", dependencies: ["NotificationKit"])
+        .testTarget(name: "NotificationKitTests", dependencies: ["NotificationKit"]),
+        .testTarget(
+            name: "ForwardingExampleTests", dependencies: ["NotificationKit"], path: "Examples",
+            exclude: ["Orders", "chat.apns", "order.apns"],
+            sources: ["ForwardingAppDelegate.swift", "Tests"]
+        )
     ]
 )

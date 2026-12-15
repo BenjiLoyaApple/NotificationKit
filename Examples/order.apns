@@ -1,5 +1,5 @@
 {
-  "Simulator Target Bundle": "com.example.yourapp",
+  "Simulator Target Bundle": "org.example.NotificationKitOrders",
   "aps": {
     "alert": {
       "title": "Order shipped",

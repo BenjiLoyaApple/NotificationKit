@@ -20,8 +20,12 @@ final class ForwardingAppDelegate: NSObject, UNUserNotificationCenterDelegate {
         await notifications.userNotificationCenter(center, willPresent: notification)
     }
 
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
-        await notifications.userNotificationCenter(center, didReceive: response)
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        didReceive response: UNNotificationResponse,
+        withCompletionHandler completionHandler: @escaping @Sendable () -> Void
+    ) {
+        notifications.userNotificationCenter(center, didReceive: response, withCompletionHandler: completionHandler)
     }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, openSettingsFor notification: UNNotification?) {

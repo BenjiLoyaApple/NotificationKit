@@ -1,5 +1,6 @@
 import CloudKit
-import UserNotifications
+// The delegate receives a thread-safe center and an immutable system response.
+@preconcurrency import UserNotifications
 #if canImport(UIKit)
 import UIKit
 #else
@@ -85,6 +86,19 @@ open class NotificationsAppDelegate: NSObject, UNUserNotificationCenterDelegate 
         return await Notifications.shared.willPresent(push)
     }
 
+    // UIKit can snapshot the scene inside this completion when a tap resumes the app.
+    nonisolated open func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        didReceive response: UNNotificationResponse,
+        withCompletionHandler completionHandler: @escaping @Sendable () -> Void
+    ) {
+        Task {
+            await self.userNotificationCenter(center, didReceive: response)
+            await MainActor.run { completionHandler() }
+        }
+    }
+
+    @nonobjc
     nonisolated open func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         let push = PushNotification(content: response.notification.request.content)
         if let handler = await Notifications.shared.didReceive(push, actionIdentifier: response.actionIdentifier) {

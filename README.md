@@ -48,7 +48,7 @@ https://github.com/BenjiLoyaApple/NotificationKit
 Or in `Package.swift`:
 
 ```swift
-.package(url: "https://github.com/BenjiLoyaApple/NotificationKit", from: "0.2.0")
+.package(url: "https://github.com/BenjiLoyaApple/NotificationKit", from: "0.2.1")
 ```
 
 Requires Xcode 26. Turn on the **Push Notifications** capability for your app target. For pushes that refresh data in the background, also turn on **Background Modes › Remote notifications**.
@@ -86,7 +86,7 @@ UNUserNotificationCenter.current().delegate = notifications
 Notifications.shared.start()
 ```
 
-Forward APNs registration success, registration failure, and remote fetch from your app delegate to the matching methods on `notifications`. Return the adapter's fetch result on iOS. If your app already owns the notification center delegate, keep that delegate installed and forward foreground presentation, responses, and settings from it. Forward each event once. `start()` is idempotent and leaves the center delegate under your control.
+Forward APNs registration success, registration failure, and remote fetch from your app delegate to the matching methods on `notifications`. On iOS, return the adapter’s background fetch result. If your app already owns the notification center delegate, keep that delegate installed and forward foreground presentation, responses, and settings from it. For responses, forward the original completion handler as shown in the example so the adapter can finish on the main actor. Forward each event once. `start()` is idempotent and leaves the center delegate under your control.
 
 See [the complete forwarding example for UIKit and AppKit](Examples/ForwardingAppDelegate.swift). SDKs that take over either delegate require their own documented forwarding support.
 
@@ -223,15 +223,51 @@ Notifications.shared.onReceive = { notification in
 }
 ```
 
-## Try it in the Simulator
+## Try the Orders app in Simulator
 
-The `Examples` folder has two pushes: an order and a chat message. Set `Simulator Target Bundle` to your app's bundle identifier and drag the file onto the Simulator, or send it from Terminal:
+Open [Orders.xcodeproj](Examples/Orders/Orders.xcodeproj), select **Orders** and an iPhone simulator, then Run. Tap **Enable notifications** and allow alerts. The example links the package in this checkout. Both payload files already target its bundle ID.
+
+From the repository root, run the following command or drag [order.apns](Examples/order.apns) onto Simulator.
 
 ```bash
-xcrun simctl push booted com.example.yourapp Examples/order.apns
+xcrun simctl push booted org.example.NotificationKitOrders Examples/order.apns
 ```
 
-The notification shows while the app is open, and a tap opens the screen that handles `OrderPush`.
+Tap **Order shipped** to open **Order A1**. One tap on Back returns to Orders. Try the same push after pressing Home, then after stopping the app in Xcode. For that last check, tap the banner to launch the app. In the foreground an order also updates the order store and delivery count. The app’s presentation policy suppresses chat banners while it is open. Send [chat.apns](Examples/chat.apns) from the background to check that tapping a different payload leaves the order list in place.
+
+Select the **Orders Forwarding** scheme to run the same app with [its own notification center delegate](Examples/ForwardingAppDelegate.swift). To run the automated banner and navigation checks, get an iPhone UDID with `xcrun simctl list devices available`, then run:
+
+```bash
+python3 Examples/Orders/test-pushes.py <simulator-udid>
+python3 Examples/Orders/test-pushes.py <simulator-udid> --scheme "Orders Forwarding"
+```
+
+The driver delivers the sample via Apple's Simulator while XCUITest taps the system banner. The checks cover terminated, background and foreground app states. Use an English-language simulator with banners enabled and Focus off. [Apple's Simulator push documentation](https://developer.apple.com/documentation/xcode-release-notes/xcode-11_4-release-notes)
+
+## Sharing events between features and windows
+
+Each closure on `Notifications.shared` has one owner. Assigning a new `onReceive` replaces the previous closure. Install it at app startup and call the services that need the event. For example, an activity feed and an order cache can both consume a delivery:
+
+```swift
+Notifications.shared.onReceive = { notification in
+    guard let push = try? notification.decode(OrderPush.self) else { return }
+    activityFeed.recordOrderUpdate(push.orderID)
+    try await orderCache.refresh(push.orderID)
+}
+```
+
+Keep navigation in one place. On an iPhone with one scene, put the typed tap handler on the root navigation stack, as in Orders. In a macOS app with a primary window and several order windows, attach the handler **only to the primary window's root** while that root is present. Declare the detail scene as `WindowGroup("Order", id: "order", for: String.self)`. From the primary root, use SwiftUI's environment action to select the order window by its ID:
+
+```swift
+@Environment(\.openWindow) private var openWindow
+
+// On the primary window's content:
+.onNotificationTap(OrderPush.self) { push in
+    openWindow(id: "order", value: push.orderID)
+}
+```
+
+SwiftUI brings the window for that value forward or creates it. If users can close the primary window independently, give the app coordinator responsibility for consuming taps and selecting the destination scene. A view modifier can consume a pending tap only while its view exists. Installing a competing catch-all handler in every window makes the destination depend on which view consumes the tap first.
 
 ## What's inside
 
