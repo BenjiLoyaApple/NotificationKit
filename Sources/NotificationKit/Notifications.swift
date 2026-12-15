@@ -44,8 +44,7 @@ public final class Notifications {
 
     /// The device token from Apple Push Notification service, once the app has it.
     ///
-    /// The app registers for it only after the person allows notifications, so your server
-    /// never stores devices that can't show them.
+    /// Automatic registration starts once the person allows notifications.
     public private(set) var deviceToken: Data?
 
     /// Why the app couldn't get a device token, for example a missing Push Notifications capability.
@@ -78,6 +77,10 @@ public final class Notifications {
     /// when the closure returns, and that it failed when the closure throws. In the open app, an error is ignored.
     @ObservationIgnored public var onReceive: (@MainActor (PushNotification) async throws -> Void)?
 
+    /// Handles a remote fetch and reports its outcome. Takes precedence over `onReceive`
+    /// for fetch callbacks. Foreground presentation still calls `onReceive`.
+    @ObservationIgnored public var onBackgroundFetch: (@MainActor (PushNotification) async throws -> ReceiveResult)?
+
     /// Called when the person taps a notification, while a view opens its screen.
     ///
     /// Use it for work that doesn't belong to a view, such as refreshing the data the screen shows.
@@ -95,6 +98,14 @@ public final class Notifications {
     /// ```
     @ObservationIgnored public var onAction: (@MainActor (_ action: String, PushNotification) async -> Void)?
 
+    /// Handles custom actions with their original request and any text input.
+    /// Read system response fields here, then pass values such as the reply string to your UI.
+    /// When installed, this handler takes precedence over `onAction`.
+    @ObservationIgnored public var onActionResponse: (@Sendable (UNNotificationResponse) async -> Void)?
+
+    /// Opens the app's notification settings. The system may supply no notification.
+    @ObservationIgnored public var onOpenSettings: (@MainActor (PushNotification?) -> Void)?
+
     /// How a notification shows while the app is open. By default as a banner, in Notification Center, with sound.
     ///
     /// Return `[]` to hide one, for example a message in the chat that's already on screen.
@@ -111,6 +122,7 @@ public final class Notifications {
     }
 
     @ObservationIgnored private var didRequestRegistration = false
+    @ObservationIgnored private var started = false
 
     init() {}
 
@@ -138,7 +150,11 @@ public final class Notifications {
     }
 
     // MARK: Events
-    func start() {
+    /// Starts permission refresh and lifecycle observation. Safe to call more than once.
+    /// Call at launch for manual integration. The app retains ownership of its delegates.
+    public func start() {
+        guard !started else { return }
+        started = true
         Task { await refreshAuthorizationStatus() }
         #if canImport(UIKit)
         let didBecomeActive = UIApplication.didBecomeActiveNotification
@@ -167,12 +183,14 @@ public final class Notifications {
     }
 
     func didRegister(deviceToken: Data) {
+        didRequestRegistration = true
         self.deviceToken = deviceToken
         registrationError = nil
         onDeviceToken?(deviceToken)
     }
 
     func didFailToRegister(_ error: any Error) {
+        didRequestRegistration = false
         registrationError = error
     }
 
@@ -184,8 +202,10 @@ public final class Notifications {
     }
 
     func didReceiveRemote(_ notification: PushNotification, isInForeground: Bool) async -> ReceiveResult {
-        guard !(isInForeground && notification.isVisible), let onReceive else { return .noData }
+        guard !(isInForeground && notification.isVisible) else { return .noData }
         do {
+            if let onBackgroundFetch { return try await onBackgroundFetch(notification) }
+            guard let onReceive else { return .noData }
             try await onReceive(notification)
             return .newData
         } catch {
@@ -193,16 +213,19 @@ public final class Notifications {
         }
     }
 
-    func didReceive(_ notification: PushNotification, actionIdentifier: String) async {
+    @discardableResult
+    func didReceive(_ notification: PushNotification, actionIdentifier: String) async -> (@Sendable (UNNotificationResponse) async -> Void)? {
         switch actionIdentifier {
         case UNNotificationDefaultActionIdentifier:
             pendingTap = notification
             await onTap?(notification)
         case UNNotificationDismissActionIdentifier:
-            return
+            break
         default:
+            if let onActionResponse { return onActionResponse }
             await onAction?(actionIdentifier, notification)
         }
+        return nil
     }
 
     func handlePendingTap(_ handle: (PushNotification) -> Bool) {
@@ -220,7 +243,8 @@ public final class Notifications {
         if pendingTap?.id == id { pendingTap = nil }
     }
 
-    enum ReceiveResult {
+    /// Outcome reported to the system after handling a remote fetch.
+    public enum ReceiveResult: Sendable {
         case newData
         case noData
         case failed

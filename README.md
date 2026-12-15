@@ -2,12 +2,12 @@
 
 [![Tests](https://github.com/BenjiLoyaApple/NotificationKit/actions/workflows/tests.yml/badge.svg)](https://github.com/BenjiLoyaApple/NotificationKit/actions/workflows/tests.yml)
 
-Push notifications for SwiftUI, without the boilerplate. Ask for permission, get the device token, turn payloads into your own types, and open the right screen when a notification is tapped — even when the tap launched the app. Works with any provider: APNs, Firebase, CloudKit, OneSignal or your own server.
+Handle push notifications in SwiftUI. Ask for permission, receive the APNs device token, decode your own payloads, and open a screen from a notification tap, including at launch.
 
 - **No method swizzling, no magic.** One app delegate you can read in a minute, or subclass.
 - **Typed payloads.** A push becomes your `Decodable` type.
 - **Taps that open the right screen**, after a cold launch too.
-- **Swift 6, `@Observable`, async/await.** No callbacks, no Combine, no dependencies.
+- **Swift 6, `@Observable`, async/await.** No external dependencies.
 - iOS 17, iPadOS 17, Mac Catalyst 17, macOS 14 and visionOS 1.
 - Tested in a shipping-ready app with Firebase Cloud Messaging on iPhone and Mac.
 
@@ -48,7 +48,7 @@ https://github.com/BenjiLoyaApple/NotificationKit
 Or in `Package.swift`:
 
 ```swift
-.package(url: "https://github.com/BenjiLoyaApple/NotificationKit", from: "0.1.0")
+.package(url: "https://github.com/BenjiLoyaApple/NotificationKit", from: "0.2.0")
 ```
 
 Requires Xcode 26. Turn on the **Push Notifications** capability for your app target. For pushes that refresh data in the background, also turn on **Background Modes › Remote notifications**.
@@ -71,19 +71,24 @@ struct MyApp: App {
 }
 ```
 
-On macOS, use `@NSApplicationDelegateAdaptor`. If your app already has an app delegate, make it a subclass of `NotificationsAppDelegate` and call `super` in the methods you override:
+On macOS, use `@NSApplicationDelegateAdaptor`. The ready-made adapter sets itself as `UNUserNotificationCenter.current().delegate` during launch. Existing subclasses can continue to call `super`.
+
+### Use your existing AppDelegate
+
+Keep a `NotificationsAppDelegate()` as a property of your delegate. At launch, start observation and choose who handles notification center events:
 
 ```swift
-final class AppDelegate: NotificationsAppDelegate {
-    override func application(
-        _ application: UIApplication,
-        didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
-    ) -> Bool {
-        // your setup
-        return super.application(application, didFinishLaunchingWithOptions: launchOptions)
-    }
-}
+// In your existing AppDelegate
+private let notifications = NotificationsAppDelegate()
+
+// In your launch method, if the adapter should handle notification center events:
+UNUserNotificationCenter.current().delegate = notifications
+Notifications.shared.start()
 ```
+
+Forward APNs registration success, registration failure, and remote fetch from your app delegate to the matching methods on `notifications`. Return the adapter's fetch result on iOS. If your app already owns the notification center delegate, keep that delegate installed and forward foreground presentation, responses, and settings from it. Forward each event once. `start()` is idempotent and leaves the center delegate under your control.
+
+See [the complete forwarding example for UIKit and AppKit](Examples/ForwardingAppDelegate.swift). SDKs that take over either delegate require their own documented forwarding support.
 
 ## 2. Ask for permission
 
@@ -98,7 +103,7 @@ Button("Turn On Notifications") {
 
 ## 3. Send the device token
 
-The app registers for remote notifications as soon as the person allows notifications — right after they tap Allow, at every launch after that, and when they turn notifications on in Settings. Until then there is no token, so your server never stores devices that can't show a notification. Give the token to your server or provider:
+Automatic APNs registration begins once the person allows notifications. After a registration failure, the next authorization refresh retries if permission allows it. This happens automatically when the app becomes active. To retry from your UI, call `await Notifications.shared.refreshAuthorizationStatus()`. Give the token to your server or provider:
 
 ```swift
 Notifications.shared.onDeviceToken = { token in
@@ -151,7 +156,7 @@ To handle every tap in one place, leave out the type:
 }
 ```
 
-This form takes every tap, so use it once, near the root — or the typed form on each screen, not both.
+This form takes every tap. Use it once near the root. In a multi-window app, route taps centrally to the intended window because the pending tap is shared across scenes.
 
 ## 5. Refresh data when a push arrives
 
@@ -164,6 +169,16 @@ Notifications.shared.onReceive = { notification in
 ```
 
 It runs when a notification arrives while the app is open, and in the background for pushes with `"content-available": 1`. In the background, the app tells the system it got new data when the closure returns, and that it failed when it throws.
+
+For a precise fetch result, install `onBackgroundFetch`. It handles remote fetch callbacks (including silent pushes while active). When installed, it replaces `onReceive` for those callbacks. Foreground presentation still uses `onReceive`. Throwing reports `.failed`.
+
+```swift
+Notifications.shared.onBackgroundFetch = { push in
+    guard let order = try? push.decode(OrderPush.self) else { return .noData }
+    let changed = try await store.refreshIfNeeded(order.orderID)
+    return changed ? .newData : .noData
+}
+```
 
 ## Showing notifications in the open app
 
@@ -185,7 +200,7 @@ Notifications.shared.onDeviceToken = { token in
 }
 ```
 
-For FCM's delivery reports, also pass each push to Firebase:
+For FCM's delivery reports, pass received messages to Firebase inside your existing handlers. If you install `onBackgroundFetch`, also forward the fetch messages there:
 
 ```swift
 Notifications.shared.onReceive = { notification in
@@ -197,7 +212,7 @@ Topics, FCM tokens and everything else stay as in the Firebase documentation.
 
 ## CloudKit subscriptions
 
-Nothing to set up: CloudKit registers the device itself. Pushes from a `CKSubscription` arrive like any other, so `onReceive` and `.onNotificationTap` see them. Read CloudKit's fields with `CKNotification`:
+Pushes from your CloudKit subscriptions arrive through the same callbacks. Read CloudKit's fields with `CKNotification`:
 
 ```swift
 Notifications.shared.onReceive = { notification in
@@ -249,7 +264,21 @@ Notifications.shared.onAction = { action, notification in
 }
 ```
 
-You never override the delegate's notification methods, so there is nothing to get wrong with Swift concurrency.
+For a custom action that needs text input or request metadata, use `onActionResponse`. It receives the original system response and takes precedence over `onAction` for custom buttons. Default taps and dismissals keep their existing behavior. The closure is `@Sendable`; extract values before calling a main-actor UI method.
+
+```swift
+Notifications.shared.onActionResponse = { response in
+    guard response.actionIdentifier == "reply",
+          let reply = response as? UNTextInputNotificationResponse else { return }
+    await inbox.reply(to: response.notification.request.identifier, text: reply.userText)
+}
+```
+
+To offer an in-app settings button, request authorization with `.providesAppNotificationSettings` alongside your usual options. Install the handler at launch. The optional push is `nil` when the system opens settings without a specific notification.
+
+```swift
+Notifications.shared.onOpenSettings = { _ in router.openNotificationSettings() }
+```
 
 ## How it works
 

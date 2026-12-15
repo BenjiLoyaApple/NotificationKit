@@ -16,7 +16,8 @@ import AppKit
 /// ```
 ///
 /// On macOS, use `@NSApplicationDelegateAdaptor`. If your app already has an app delegate,
-/// make it a subclass, and call `super` in the methods you override.
+/// you can also retain this adapter and forward delegate methods to it. In that case,
+/// call `Notifications.shared.start()` directly and choose the notification center delegate yourself.
 ///
 /// It registers for remote notifications once the person allows notifications, and at every launch after that.
 /// You don't need to override its notification methods: ``Notifications`` has a handler for each event.
@@ -86,7 +87,14 @@ open class NotificationsAppDelegate: NSObject, UNUserNotificationCenterDelegate 
 
     nonisolated open func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         let push = PushNotification(content: response.notification.request.content)
-        await Notifications.shared.didReceive(push, actionIdentifier: response.actionIdentifier)
+        if let handler = await Notifications.shared.didReceive(push, actionIdentifier: response.actionIdentifier) {
+            await handler(response)
+        }
+    }
+
+    nonisolated open func userNotificationCenter(_ center: UNUserNotificationCenter, openSettingsFor notification: UNNotification?) {
+        let push = notification.map { PushNotification(content: $0.request.content) }
+        Task { @MainActor in Notifications.shared.onOpenSettings?(push) }
     }
 }
 

@@ -22,7 +22,7 @@ struct MyApp: App {
 }
 ```
 
-NotificationKit works with any provider: Apple Push Notification service directly, Firebase Cloud Messaging, OneSignal or your own server.
+Apps with an existing delegate can retain a ``NotificationsAppDelegate`` adapter, call ``Notifications/start()`` at launch, and forward system events. The host chooses its notification center delegate.
 
 ## Topics
 

@@ -12,6 +12,77 @@ struct NotificationsTests {
     private struct Failure: Error {}
 
     @Test
+    func failedRegistrationRetriesOnceOnTheNextAllowedRefresh() {
+        let notifications = Notifications()
+        var attempts = 0
+        notifications.registerForRemoteNotifications = { attempts += 1 }
+        notifications.update(.authorized)
+        notifications.didFailToRegister(Failure())
+
+        #expect(notifications.registrationError is Failure)
+        notifications.update(.denied)
+        #expect(attempts == 1)
+        notifications.update(.authorized)
+        notifications.update(.authorized)
+        #expect(attempts == 2)
+
+        notifications.didRegister(deviceToken: Data([1]))
+        notifications.update(.authorized)
+        #expect(notifications.registrationError == nil)
+        #expect(attempts == 2)
+    }
+
+    @Test(arguments: [Notifications.ReceiveResult.newData, .noData, .failed])
+    func fetchReportsTheExplicitResultOnce(_ result: Notifications.ReceiveResult) async {
+        let notifications = Notifications()
+        notifications.onReceive = { _ in Issue.record("Fetch was delivered twice") }
+        var deliveries = 0
+        notifications.onBackgroundFetch = { _ in
+            deliveries += 1
+            return result
+        }
+
+        let reported = await notifications.didReceiveRemote(PushNotification(), isInForeground: false)
+        #expect(reported == result)
+        #expect(deliveries == 1)
+    }
+
+    @Test
+    func fetchFailureAndForegroundPresentationUseSeparatePaths() async {
+        let notifications = Notifications()
+        var deliveries = 0
+        notifications.onBackgroundFetch = { _ in
+            deliveries += 1
+            throw Failure()
+        }
+        let alert = PushNotification(userInfo: ["aps": ["alert": "Hello"]])
+        let skipped = await notifications.didReceiveRemote(alert, isInForeground: true)
+        #expect(skipped == .noData)
+        #expect(deliveries == 0)
+        let failed = await notifications.didReceiveRemote(PushNotification(), isInForeground: true)
+        #expect(failed == .failed)
+        #expect(deliveries == 1)
+    }
+
+    @Test
+    func onlyCustomButtonsSelectTheFullResponseHandler() async {
+        let notifications = Notifications()
+        let push = PushNotification()
+        notifications.onAction = { _, _ in Issue.record("Custom action was delivered twice") }
+        notifications.onActionResponse = { _ in }
+
+        let reply = await notifications.didReceive(push, actionIdentifier: "reply")
+        #expect(reply != nil)
+        #expect(notifications.pendingTap == nil)
+        let dismiss = await notifications.didReceive(push, actionIdentifier: UNNotificationDismissActionIdentifier)
+        #expect(dismiss == nil)
+        #expect(notifications.pendingTap == nil)
+        let tap = await notifications.didReceive(push, actionIdentifier: UNNotificationDefaultActionIdentifier)
+        #expect(tap == nil)
+        #expect(notifications.pendingTap?.id == push.id)
+    }
+
+    @Test
     func tokenIsGivenToAHandlerSetLater() {
         // Given
         let notifications = Notifications()
